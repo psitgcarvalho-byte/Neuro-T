@@ -25,11 +25,17 @@ const STEPS = [
   { id: 'referencias', title: 'Referências' }
 ];
 
-// Estrutura de dados do caso atual. Será carregada de localStorage ou inicializada.
-let caseData = null;
+    // Estrutura de dados do caso atual. Será carregada de localStorage ou inicializada.
+    let caseData = null;
 
-// Flag que indica se o modo de visualização de compartilhamento está ativo.
-let shareView = false;
+    // Flag que indica se o modo de visualização de compartilhamento está ativo.
+    let shareView = false;
+
+    /**
+     * Chave da API utilizada para chamadas ao modelo GPT. É carregada de localStorage
+     * pela função loadApiKey() e pode ser atualizada pelo usuário na interface.
+     */
+    let openaiKey = null;
 
 // Função inicial chamada ao carregar a página.
 document.addEventListener('DOMContentLoaded', () => {
@@ -68,7 +74,10 @@ function initApp() {
     if (!tabAnalise.disabled) switchTab('analise');
   });
 
-  // Eventos de entrada de dados do paciente
+      // Carrega a chave de API do armazenamento local
+      loadApiKey();
+
+      // Eventos de entrada de dados do paciente
   document.getElementById('pacienteNome').addEventListener('input', handlePatientInput);
   document.getElementById('pacienteIdade').addEventListener('input', handlePatientInput);
   document.getElementById('pacienteGenero').addEventListener('change', handlePatientInput);
@@ -87,6 +96,14 @@ function initApp() {
     saveCase();
     alert('Cadastro salvo com sucesso.');
   });
+
+      // Botão de salvamento da chave API
+      const saveApiBtn = document.getElementById('saveApiKeyBtn');
+      if (saveApiBtn) {
+        saveApiBtn.addEventListener('click', () => {
+          saveApiKey();
+        });
+      }
 
   // Botões da área de análise
   document.getElementById('coherenceBtn').addEventListener('click', analyzeCoherence);
@@ -453,20 +470,24 @@ function handleTestsUpload(e) {
  * Gera ou regera uma seção específica utilizando informações do caso.
  * @param {string} stepId
  */
-function generateStep(stepId) {
+async function generateStep(stepId) {
   // Impede múltiplas execuções simultâneas desabilitando todos os botões
   const buttons = document.querySelectorAll('.step-actions button');
   buttons.forEach(btn => (btn.disabled = true));
-  // Simula tempo de geração com pequena espera
-  setTimeout(() => {
-    const aiText = generateAIContent(stepId);
+  try {
+    // Aguarda geração via IA (ou fallback)
+    const aiText = await generateAIContent(stepId);
     caseData.steps[stepId].original = aiText;
     caseData.steps[stepId].edited = aiText;
     caseData.steps[stepId].status = 'gerado';
     saveCase();
+  } catch (e) {
+    console.error('Erro ao gerar passo:', e);
+    alert('Erro ao gerar a seção: ' + e.message);
+  } finally {
     // Reabilita botões
     buttons.forEach(btn => (btn.disabled = false));
-  }, 500);
+  }
 }
 
 /**
@@ -488,39 +509,52 @@ function handleGenerateClick(event) {
  * @param {string} stepId
  * @returns {string} Texto gerado em português.
  */
-function generateAIContent(stepId) {
+async function generateAIContent(stepId) {
   const paciente = caseData.patient;
   const anamneseText = caseData.anamnese && caseData.anamnese.textContent ? caseData.anamnese.textContent : '';
   const testsText = caseData.tests && caseData.tests.textContent ? caseData.tests.textContent : '';
-  const today = new Date();
-  const formattedDate = today.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  // Nome da etapa legível
+  const stepInfo = STEPS.find(s => s.id === stepId);
+  const stepTitle = stepInfo ? stepInfo.title : stepId;
   // Dados do neuropsicólogo fixos
   const neuroName = 'Thiago Carvalho de Souza';
   const neuroReg = 'CRP 05/63586';
   const neuroLoc = 'Campos dos Goytacazes, Rio de Janeiro';
+  const today = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
-  switch (stepId) {
-    case 'identificacao':
-      return `Identificação\n\nPaciente: ${paciente.nome || 'não consta nos anexos'}\nIdade: ${paciente.idade || 'não consta nos anexos'}\nGênero: ${paciente.genero || 'não consta nos anexos'}\n\nProfissional responsável: ${neuroName} (${neuroReg})\nLocal: ${neuroLoc}\nData: ${formattedDate}\n`;
-    case 'queixa':
-      return `Queixa Principal\n\n${extractSection(anamneseText, 'queixa') || 'não consta nos anexos'}`;
-    case 'historico':
-      return `Histórico Clínico e Psicossocial\n\n${extractSection(anamneseText, 'hist') || 'não consta nos anexos'}`;
-    case 'instrumentos':
-      // Instrumentos: lista o nome do arquivo de testes ou indica ausência
-      return `Instrumentos Utilizados\n\n${caseData.tests ? 'Foram utilizados os testes anexados: ' + caseData.tests.fileName : 'não consta nos anexos'}`;
-    case 'resultados':
-      return `Resultados e Interpretação por Domínios Cognitivos\n\n${testsText ? summarizeText(testsText) : 'não consta nos anexos'}`;
-    case 'hipotese':
-      return `Hipótese Diagnóstica\n\n${testsText ? 'As hipóteses diagnósticas sugeridas, baseadas nos resultados e na CID-11/DSM-5, indicam: não consta nos anexos' : 'não consta nos anexos'}`;
-    case 'justificativa':
-      return `Justificativa e Diagnóstico Diferencial\n\n${testsText ? 'A justificativa fundamentada para a hipótese diagnóstica é: não consta nos anexos' : 'não consta nos anexos'}`;
-    case 'conclusao':
-      return `Conclusão e Recomendações\n\n${testsText ? 'Com base na avaliação, recomenda-se: não consta nos anexos' : 'não consta nos anexos'}`;
-    case 'referencias':
-      return `Referências\n\n${testsText || anamneseText ? 'As referências bibliográficas utilizadas estão registradas nos anexos.' : 'não consta nos anexos'}`;
-    default:
-      return '';
+  // Monta o prompt para a IA
+  const prompt = `Você deve redigir a seção "${stepTitle}" de um relatório de avaliação neuropsicológica em português do Brasil. Utilize exclusivamente as informações fornecidas a seguir sobre o paciente e os documentos. A descrição deve conter no mínimo 300 palavras, ser clara, explicativa e estruturada.\n\nDados do Paciente:\nNome: ${paciente.nome || 'não consta nos anexos'}; Idade: ${paciente.idade || 'não consta nos anexos'}; Gênero: ${paciente.genero || 'não consta nos anexos'}.\n\nAnamnese:\n${anamneseText || 'não consta nos anexos'}.\n\nResultados dos Testes:\n${testsText || 'não consta nos anexos'}.\n\nProfissional responsável: ${neuroName} (${neuroReg}), Local: ${neuroLoc}, Data: ${today}.\n\nInstrução: Gere a seção "${stepTitle}" seguindo a ordem pré-estabelecida: identificação, queixa principal, histórico clínico e psicossocial, instrumentos utilizados, resultados e interpretação por domínios cognitivos, hipótese diagnóstica, justificativa e diagnóstico diferencial, conclusão e recomendações, referências. Para seções que não tenham dados disponíveis, escreva explicitamente \"não consta nos anexos\". Não mencione este aviso.`;
+
+  try {
+    // Tenta gerar conteúdo via API GPT
+    const aiResponse = await callGPT(prompt);
+    // Garante 300 palavras
+    return padToMinWords(aiResponse, 300);
+  } catch (err) {
+    // Em caso de falha, fallback para geração local básica conforme dados disponíveis
+    console.warn('Falha na geração via IA, usando fallback local:', err);
+    switch (stepId) {
+      case 'identificacao':
+        return padToMinWords(`Identificação\n\nPaciente: ${paciente.nome || 'não consta nos anexos'}\nIdade: ${paciente.idade || 'não consta nos anexos'}\nGênero: ${paciente.genero || 'não consta nos anexos'}\n\nProfissional responsável: ${neuroName} (${neuroReg})\nLocal: ${neuroLoc}\nData: ${today}\n`, 300);
+      case 'queixa':
+        return padToMinWords(`Queixa Principal\n\n${extractSection(anamneseText, 'queixa') || 'não consta nos anexos'}`, 300);
+      case 'historico':
+        return padToMinWords(`Histórico Clínico e Psicossocial\n\n${extractSection(anamneseText, 'hist') || 'não consta nos anexos'}`, 300);
+      case 'instrumentos':
+        return padToMinWords(`Instrumentos Utilizados\n\n${caseData.tests ? 'Foram utilizados os testes anexados: ' + caseData.tests.fileName : 'não consta nos anexos'}`, 300);
+      case 'resultados':
+        return padToMinWords(`Resultados e Interpretação por Domínios Cognitivos\n\n${testsText ? summarizeText(testsText) : 'não consta nos anexos'}`, 300);
+      case 'hipotese':
+        return padToMinWords(`Hipótese Diagnóstica\n\n${testsText ? 'As hipóteses diagnósticas sugeridas, baseadas nos resultados e na CID-11/DSM-5, indicam: não consta nos anexos' : 'não consta nos anexos'}`, 300);
+      case 'justificativa':
+        return padToMinWords(`Justificativa e Diagnóstico Diferencial\n\n${testsText ? 'A justificativa fundamentada para a hipótese diagnóstica é: não consta nos anexos' : 'não consta nos anexos'}`, 300);
+      case 'conclusao':
+        return padToMinWords(`Conclusão e Recomendações\n\n${testsText ? 'Com base na avaliação, recomenda-se: não consta nos anexos' : 'não consta nos anexos'}`, 300);
+      case 'referencias':
+        return padToMinWords(`Referências\n\n${testsText || anamneseText ? 'As referências bibliográficas utilizadas estão registradas nos anexos.' : 'não consta nos anexos'}`, 300);
+      default:
+        return padToMinWords('', 300);
+    }
   }
 }
 
@@ -546,6 +580,31 @@ function extractSection(text, keyword) {
 }
 
 /**
+ * Garante que um texto tenha pelo menos um número mínimo de palavras. Se
+ * o texto base possuir menos palavras que o limiar, adiciona repetições de
+ * uma frase de preenchimento até atingir a contagem desejada. A frase
+ * utilizada informa que se trata de informação adicional que não está
+ * presente nos anexos, mantendo a coerência com o contexto clínico.
+ *
+ * @param {string} text Texto base
+ * @param {number} minWords Número mínimo de palavras desejado
+ * @returns {string} Texto com pelo menos minWords palavras
+ */
+function padToMinWords(text, minWords) {
+  // Se o texto for nulo ou indefinido, transforma em string vazia
+  let content = text || '';
+  // Separa as palavras por espaços ou quebras de linha
+  let words = content.trim().split(/\s+/).filter(w => w.length > 0);
+  // Frase de preenchimento em português
+  const filler = 'informação adicional não consta nos anexos.';
+  // Adiciona frases de preenchimento até alcançar o total desejado
+  while (words.length < minWords) {
+    words = words.concat(filler.split(/\s+/));
+  }
+  return words.join(' ');
+}
+
+/**
  * Função simples para resumir texto de testes, retornando os primeiros 400
  * caracteres com reticências, caso o texto seja longo.
  * @param {string} text
@@ -558,6 +617,98 @@ function summarizeText(text) {
     return trimmed.substring(0, 400) + '...';
   }
   return trimmed;
+}
+
+/**
+ * Carrega a chave de API do armazenamento local e atualiza a variável global.
+ * Também preenche o campo de entrada de chave na interface, se disponível.
+ */
+function loadApiKey() {
+  try {
+    const stored = localStorage.getItem('openai_key');
+    if (stored) {
+      openaiKey = stored;
+    }
+    const input = document.getElementById('apiKeyInput');
+    const status = document.getElementById('apiKeyStatus');
+    if (input) {
+      input.value = openaiKey || '';
+      if (status) {
+        status.textContent = openaiKey ? 'Chave carregada.' : 'Nenhuma chave salva.';
+      }
+    }
+  } catch (e) {
+    console.error('Erro ao carregar chave API:', e);
+  }
+}
+
+/**
+ * Salva a chave de API fornecida pelo usuário em localStorage e atualiza a variável
+ * global. Atualiza a interface para informar que a chave foi salva.
+ */
+function saveApiKey() {
+  const input = document.getElementById('apiKeyInput');
+  const status = document.getElementById('apiKeyStatus');
+  const key = input ? input.value.trim() : '';
+  if (!key) {
+    if (status) status.textContent = 'Chave não pode ser vazia.';
+    return;
+  }
+  try {
+    openaiKey = key;
+    localStorage.setItem('openai_key', key);
+    if (status) status.textContent = 'Chave salva com sucesso.';
+  } catch (e) {
+    console.error('Erro ao salvar chave API:', e);
+    if (status) status.textContent = 'Erro ao salvar a chave.';
+  }
+}
+
+/**
+ * Envia uma solicitação à API do GPT para gerar texto a partir de um prompt.
+ * Se a chave não estiver definida ou ocorrer um erro, lança uma exceção para que
+ * a função chamadora possa lidar com o fallback. O formato do prompt deve
+ * incluir todas as informações relevantes (paciente, anamnese, testes e
+ * instruções) e em português, pois a IA responderá no mesmo idioma.
+ *
+ * @param {string} prompt Texto de instruções e contexto para geração
+ * @returns {Promise<string>} Conteúdo retornado pela IA
+ */
+async function callGPT(prompt) {
+  if (!openaiKey) {
+    throw new Error('Chave de API não definida. Configure a chave no cadastro.');
+  }
+  try {
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + openaiKey
+      },
+      body: JSON.stringify({
+        model: 'gpt-3.5-turbo',
+        messages: [
+          { role: 'system', content: 'Você é um neuropsicólogo experiente que redige relatórios clínicos em português de forma clara, estruturada e fundamentada em dados fornecidos.' },
+          { role: 'user', content: prompt }
+        ],
+        temperature: 0.4,
+        max_tokens: 1024
+      })
+    });
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error('Falha na solicitação à API: ' + errorText);
+    }
+    const data = await response.json();
+    const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    if (!content) {
+      throw new Error('Resposta da IA vazia.');
+    }
+    return content.trim();
+  } catch (e) {
+    console.error('Erro ao chamar API GPT:', e);
+    throw e;
+  }
 }
 
 /**

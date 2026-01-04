@@ -198,3 +198,11 @@ body {
   font-size: 14px;
   word-wrap: break-word;
 }
+
+/* Informational text style */
+.info {
+  color: #0077cc;
+  font-size: 12px;
+  display: block;
+  margin-top: 5px;
+}
