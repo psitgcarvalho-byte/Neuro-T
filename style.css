@@ -1,0 +1,200 @@
+/* Estilos para o aplicativo de análise neuropsicológica */
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  margin: 0;
+  padding: 0;
+  background-color: #f5f5f5;
+  color: #333;
+}
+
+#app {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.header {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.tabs {
+  display: flex;
+  border-bottom: 1px solid #ccc;
+  margin-bottom: 20px;
+}
+
+.tab-button {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  background-color: #e0e0e0;
+  cursor: pointer;
+  font-size: 16px;
+  transition: background-color 0.3s ease;
+}
+
+.tab-button.active {
+  background-color: #ffffff;
+  border-bottom: 2px solid #0077cc;
+  font-weight: bold;
+}
+
+.tab-button:disabled {
+  background-color: #ddd;
+  cursor: not-allowed;
+}
+
+.content {
+  margin-top: 10px;
+}
+
+.card {
+  background-color: #fff;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 15px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.card h3 {
+  margin-top: 0;
+  margin-bottom: 10px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 10px;
+}
+
+.form-field label {
+  margin-bottom: 4px;
+  font-weight: bold;
+}
+
+.form-field input,
+.form-field select {
+  padding: 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.form-field input:invalid {
+  border-color: #e60000;
+}
+
+.error {
+  color: #e60000;
+  font-size: 12px;
+  height: 14px;
+}
+
+.upload-info {
+  margin-top: 10px;
+  font-size: 14px;
+  color: #444;
+  word-wrap: break-word;
+}
+
+.steps-container {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.step-card {
+  background-color: #fafafa;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  padding: 10px;
+}
+
+.step-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.step-header h4 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.status-label {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #fff;
+}
+
+.status-pendente { background-color: #999; }
+.status-gerado { background-color: #0077cc; }
+.status-revisado { background-color: #00aa55; }
+
+.step-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.step-actions button {
+  padding: 6px 10px;
+  font-size: 14px;
+  cursor: pointer;
+  border: none;
+  border-radius: 4px;
+  background-color: #0077cc;
+  color: #fff;
+  transition: background-color 0.3s ease;
+}
+
+.step-actions button:hover:not(:disabled) {
+  background-color: #005fa3;
+}
+
+.step-actions button:disabled {
+  background-color: #aaa;
+  cursor: not-allowed;
+}
+
+.step-text {
+  width: 100%;
+  min-height: 120px;
+  padding: 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  resize: vertical;
+  font-family: monospace;
+  font-size: 14px;
+}
+
+.coherence-results {
+  margin-top: 10px;
+  background-color: #f8f9fa;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  padding: 8px;
+  font-size: 14px;
+}
+
+.export-options {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background-color: #fafafa;
+}
+
+.export-options label {
+  display: block;
+  margin-bottom: 5px;
+}
+
+.share-link {
+  margin-top: 10px;
+  font-size: 14px;
+  word-wrap: break-word;
+}
